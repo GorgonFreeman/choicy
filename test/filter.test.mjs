@@ -105,3 +105,14 @@ test('index0 numbering and non-string titles', () => {
   assert.deepEqual(listed(run(`b${ CANCEL }`, { choices: ['a', 'b'], index0: true }).screen), ['> [1] b']);
   assert.deepEqual(run('b\r\r', { choices: [{ id: 7 }, { id: 'b' }] }).result, [{ id: 'b' }]);
 });
+
+test('textNarrowing: false turns filtering off', () => {
+  const off = { textNarrowing: false };
+  const { screen } = run(`sho${ CANCEL }`, { ...off, color: '1' });
+  assert.ok(screen.includes('[1] option 1\x1b[22m\n  [2] option 2\n'), JSON.stringify(screen));
+  assert.ok(!screen.includes('\x1b[4m'));
+  assert.doesNotMatch(screen, /filter/);
+  assert.match(run(`sho\r${ CANCEL }`, off).screen, /Invalid choice: sho/);
+  assert.deepEqual(run(`2${ DOWN }\r\r`, off).result, ['option 2']);
+  assert.deepEqual(run('pre\r', { ...off, presets: [{ key: 'pre', choices: ['a'] }] }).result, ['a']);
+});

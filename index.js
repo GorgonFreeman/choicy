@@ -14,6 +14,7 @@ const chooseInteractive = async (
     presets = [],
     protectedChoices = [],
     alternateScreen = true,
+    textNarrowing = true,
   } = {},
 ) => {
 
@@ -85,6 +86,9 @@ const chooseInteractive = async (
 
   // Everything typed filters, except CSVs of numbers, which only pick by key.
   const getFilter = () => {
+    if (!textNarrowing) {
+      return '';
+    }
     const text = buffer.trim();
     return /^[\d\s,]*,[\d\s,]*$/.test(text) ? '' : text;
   };
@@ -287,9 +291,10 @@ const chooseInteractive = async (
         lines.push(ellipsis);
       }
 
+      const typeHint = textNarrowing ? 'Type to filter, or a number/preset.' : 'Type a number/preset.';
       const hint = oneChoice
-        ? `Type to filter, or a number/preset. Arrows + Space to choose.`
-        : `Type to filter, or a number/preset. Arrows + Space to toggle, Enter when done.`;
+        ? `${ typeHint } Arrows + Space to choose.`
+        : `${ typeHint } Arrows + Space to toggle, Enter when done.`;
       lines.push(clipToTerminal(hint));
 
       if (error) {

@@ -16,6 +16,7 @@ const selected = await choicy(choices, {
   index0, // whether numbering starts at 0 or 1
   oneChoice = false, // default to multiple choices
   presets = [], // { key: 'x', choices: [...] }
+  textNarrowing = true, // typing filters the list
 });
 ```
 
@@ -54,6 +55,8 @@ Typing filters the list to choices whose displayed text, number included, contai
   [98] shoggoth
 ```
 Typing a choice's exact number highlights that choice, even if others also match (`2` lists 2, 12, 20… with 2 highlighted). CSVs of numbers don't filter.
+
+Set `textNarrowing: false` to turn this off, so typing only enters numbers and preset keys.
 
 While filtering, arrows move through the matches and Space toggles them. Enter toggles the highlighted match and clears the filter; if Space has already been used under the current filter, Enter just clears it. Selections hidden by a filter are kept. Presets are always shown, and typing a preset's exact key and pressing Enter still selects the preset.
 
@@ -141,6 +144,7 @@ If a preset is chosen, all other selections are ignored, and that preset's choic
 
 ### v1.2.0
 - Typing filters the list by number and title, retaining the choices' original numbers and underlining the match
+- Filtering is optional via `textNarrowing` (default true)
 
 ### Future
 - Supports a "preselected" choice/group of choices. These should show in yellow, below the list of choices, in the same format as presets. If there are preselected choices, the cursor should start there, so the user can easily press space + enter to proceed.
