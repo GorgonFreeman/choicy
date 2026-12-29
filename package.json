@@ -41,7 +41,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "publish": "node _build_scripts/publish.js",
+    "pub": "node _build_scripts/publish.js",
     "test": "node --test test/dual-package.test.cjs test/dual-package.test.mjs test/filter.test.mjs"
   },
   "dependencies": {
