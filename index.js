@@ -65,16 +65,50 @@ const chooseInteractive = async (
     startingIndex++;
   }
 
-  const keys = Object.keys(enrichedChoices);
+  const allKeys = Object.keys(enrichedChoices);
+  let keys = allKeys; // keys currently listed, narrowed while filtering
   const selected = new Set();
   let cursor = presets.length;
   let scrollOffset = 0;
   let buffer = '';
+  let toggledWhileFiltering = false;
   let error = '';
   let linesPrinted = 0;
   let alternateScreenActive = false;
 
   const stripAnsi = (text) => String(text).replace(/\x1b\[[0-9;]*m/g, '');
+
+  // Numbers and CSVs of numbers pick by key, anything else filters by title.
+  const getFilter = () => {
+    const text = buffer.trim();
+    return /^[\d\s,]*$/.test(text) ? '' : text.toLowerCase();
+  };
+
+  const setBuffer = (value) => {
+    const cursorKey = keys[cursor - presets.length];
+    const wasFiltering = getFilter() !== '';
+    const isWidening = value.length < buffer.length;
+
+    buffer = value;
+    toggledWhileFiltering = false;
+
+    const filter = getFilter();
+
+    if (filter) {
+      keys = allKeys.filter((key) => stripAnsi(enrichedChoices[key].title).toLowerCase().includes(filter));
+      // Typing jumps to the first match, backspacing stays on the same choice.
+      cursor = presets.length + (isWidening ? Math.max(0, keys.indexOf(cursorKey)) : 0);
+      scrollOffset = 0;
+      return;
+    }
+
+    keys = allKeys;
+
+    // Coming out of a filter, stay on the same choice in the full list.
+    if (wasFiltering && cursor >= presets.length) {
+      cursor = presets.length + Math.max(0, allKeys.indexOf(cursorKey));
+    }
+  };
 
   const terminalColumns = () => Math.max(1, process.stdout.columns || 80);
 
@@ -226,13 +260,17 @@ const chooseInteractive = async (
         lines.push(line);
       });
 
+      if (keys.length === 0 && getFilter()) {
+        lines.push(chalk.yellow('No matches'));
+      }
+
       if (hasMoreBelow) {
         lines.push(ellipsis);
       }
 
       const hint = oneChoice
-        ? `Type a number/preset or use arrows + Space to choose.`
-        : `Type a number/preset or use arrows + Space to toggle. Press Enter when done.`;
+        ? `Type to filter, or a number/preset. Arrows + Space to choose.`
+        : `Type to filter, or a number/preset. Arrows + Space to toggle, Enter when done.`;
       lines.push(clipToTerminal(hint));
 
       if (error) {
@@ -262,7 +300,7 @@ const chooseInteractive = async (
     const submitSelected = () => {
       if (!skippable && selected.size === 0) {
         error = `You must choose.`;
-        buffer = '';
+        setBuffer('');
         render();
         return;
       }
@@ -283,6 +321,12 @@ const chooseInteractive = async (
       const key = keys[cursor - presets.length];
       const choice = enrichedChoices[key];
 
+      if (choice === undefined) {
+        error = `No matching choice.`;
+        render();
+        return;
+      }
+
       if (choice.isProtected) {
         error = `That choice is protected.`;
         render();
@@ -300,6 +344,7 @@ const chooseInteractive = async (
         selected.add(key);
       }
 
+      toggledWhileFiltering = getFilter() !== '';
       render();
     };
 
@@ -331,10 +376,33 @@ const chooseInteractive = async (
         return;
       }
 
+      const preset = presets.find((preset) => preset.key === answer);
+
+      if (preset) {
+        finish(preset.choices);
+        return;
+      }
+
+      if (getFilter() && (keys.length > 0 || cursor < presets.length)) {
+        // If Space already toggled choices under this filter, Enter only clears it.
+        if (!toggledWhileFiltering) {
+          error = '';
+          chooseAtCursor();
+
+          if (oneChoice || cursor < presets.length || error) {
+            return;
+          }
+        }
+
+        setBuffer('');
+        render();
+        return;
+      }
+
       if (answer.includes(',')) {
         if (oneChoice) {
           error = `CSV is not supported when oneChoice is set.`;
-          buffer = '';
+          setBuffer('');
           render();
           return;
         }
@@ -353,16 +421,9 @@ const chooseInteractive = async (
           }
         }
 
-        buffer = '';
+        setBuffer('');
         error = errors.join('; ');
         render();
-        return;
-      }
-
-      const preset = presets.find((preset) => preset.key === answer);
-
-      if (preset) {
-        finish(preset.choices);
         return;
       }
 
@@ -371,14 +432,14 @@ const chooseInteractive = async (
 
         if (choice === undefined) {
           error = `Invalid choice: ${ answer }`;
-          buffer = '';
+          setBuffer('');
           render();
           return;
         }
 
         if (choice.isProtected) {
           error = `That choice is protected.`;
-          buffer = '';
+          setBuffer('');
           render();
           return;
         }
@@ -388,7 +449,7 @@ const chooseInteractive = async (
       }
 
       error = toggleChoiceKey(answer);
-      buffer = '';
+      setBuffer('');
       render();
     };
 
@@ -406,7 +467,7 @@ const chooseInteractive = async (
       }
 
       if (key?.name === 'down') {
-        cursor = Math.min(presets.length + keys.length - 1, cursor + 1);
+        cursor = Math.min(presets.length + Math.max(1, keys.length) - 1, cursor + 1);
         render();
         return;
       }
@@ -422,13 +483,13 @@ const chooseInteractive = async (
       }
 
       if (key?.name === 'backspace') {
-        buffer = buffer.slice(0, -1);
+        setBuffer(buffer.slice(0, -1));
         render();
         return;
       }
 
       if (str && /^[\x20-\x7e]$/.test(str)) {
-        buffer += str;
+        setBuffer(buffer + str);
         error = '';
         render();
       }

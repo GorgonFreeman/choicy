@@ -1,6 +1,6 @@
 {
   "name": "choicy",
-  "version": "1.1.6",
+  "version": "1.2.0",
   "description": "An interactive interface for choosing one or multiple options",
   "keywords": [
     "js",
@@ -42,7 +42,7 @@
   "scripts": {
     "start": "node index.js",
     "publish": "node _build_scripts/publish.js",
-    "test": "node --test test/dual-package.test.cjs test/dual-package.test.mjs"
+    "test": "node --test test/dual-package.test.cjs test/dual-package.test.mjs test/filter.test.mjs"
   },
   "dependencies": {
     "chalk": "^5.6.2"
