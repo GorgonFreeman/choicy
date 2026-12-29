@@ -78,10 +78,26 @@ const chooseInteractive = async (
 
   const stripAnsi = (text) => String(text).replace(/\x1b\[[0-9;]*m/g, '');
 
-  // Numbers and CSVs of numbers pick by key, anything else filters by title.
+  const resolveDisplay = (key) => {
+    const { title, isProtected } = enrichedChoices[key];
+    return `[${ key }] ${ isProtected ? '🔒 ' : '' }${ title }`;
+  };
+
+  // Everything typed filters, except CSVs of numbers, which only pick by key.
   const getFilter = () => {
     const text = buffer.trim();
-    return /^[\d\s,]*$/.test(text) ? '' : text.toLowerCase();
+    return /^[\d\s,]*,[\d\s,]*$/.test(text) ? '' : text;
+  };
+
+  const getFilterRegex = () => new RegExp(getFilter().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+
+  // Underline the first match in a printed row, skipping its "> " cursor marker.
+  const underlineMatch = (display) => {
+    if (!getFilter()) {
+      return display;
+    }
+    const row = display.slice(2);
+    return `${ display.slice(0, 2) }${ row.replace(getFilterRegex(), (match) => chalk.underline(match)) }`;
   };
 
   const setBuffer = (value) => {
@@ -95,9 +111,13 @@ const chooseInteractive = async (
     const filter = getFilter();
 
     if (filter) {
-      keys = allKeys.filter((key) => stripAnsi(enrichedChoices[key].title).toLowerCase().includes(filter));
-      // Typing jumps to the first match, backspacing stays on the same choice.
-      cursor = presets.length + (isWidening ? Math.max(0, keys.indexOf(cursorKey)) : 0);
+      const regex = getFilterRegex();
+      keys = allKeys.filter((key) => regex.test(stripAnsi(resolveDisplay(key))));
+
+      // An exact key wins, then backspacing stays on the same choice, otherwise go to the first match.
+      const exactIndex = keys.indexOf(filter);
+      const keptIndex = isWidening ? keys.indexOf(cursorKey) : -1;
+      cursor = presets.length + Math.max(0, exactIndex === -1 ? keptIndex : exactIndex);
       scrollOffset = 0;
       return;
     }
@@ -239,11 +259,10 @@ const chooseInteractive = async (
 
       visibleKeys.forEach((key, i) => {
         const choiceIndex = scrollOffset + i;
-        const { title, isProtected } = enrichedChoices[key];
+        const { isProtected } = enrichedChoices[key];
         const cursorIndex = presets.length + choiceIndex;
         const marker = cursorIndex === cursor ? '>' : ' ';
-        const label = isProtected ? `🔒 ${ title }` : title;
-        const display = clipToTerminal(`${ marker } [${ key }] ${ label }`);
+        const display = underlineMatch(clipToTerminal(`${ marker } ${ resolveDisplay(key) }`));
         const isSelected = selected.has(key);
         const isCursor = cursorIndex === cursor;
 

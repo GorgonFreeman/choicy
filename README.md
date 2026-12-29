@@ -47,12 +47,14 @@ Users can select options by:
 - entering the corresponding number (or CSV of numbers) and pressing Enter
 - or by navigating the list with arrow keys and pressing Space to select.
 
-Typing anything other than numbers filters the list to choices whose title contains that text (case-insensitive). Choices keep their original numbers, e.g. typing `sho`:
+Typing filters the list to choices whose displayed text, number included, contains what was typed (case-insensitive), and underlines the match. Choices keep their original numbers, e.g. typing `sho`:
 ```
 > [4] shogun
   [21] shommm
   [98] shoggoth
 ```
+Typing a choice's exact number highlights that choice, even if others also match (`2` lists 2, 12, 20… with 2 highlighted). CSVs of numbers don't filter.
+
 While filtering, arrows move through the matches and Space toggles them. Enter toggles the highlighted match and clears the filter; if Space has already been used under the current filter, Enter just clears it. Selections hidden by a filter are kept. Presets are always shown, and typing a preset's exact key and pressing Enter still selects the preset.
 
 If users select an option with their keyboard but have input partially typed, ignore the input and leave it alone.
@@ -138,7 +140,7 @@ If a preset is chosen, all other selections are ignored, and that preset's choic
 - Yellow `...` markers above/below when more options exist outside the viewport
 
 ### v1.2.0
-- Typing filters the list by title, retaining the choices' original numbers
+- Typing filters the list by number and title, retaining the choices' original numbers and underlining the match
 
 ### Future
 - Supports a "preselected" choice/group of choices. These should show in yellow, below the list of choices, in the same format as presets. If there are preselected choices, the cursor should start there, so the user can easily press space + enter to proceed.

@@ -13,7 +13,7 @@ hundred[20] = 'shommm';
 hundred[97] = 'shoggoth';
 
 // Runs choicy in a child process, feeding it keystrokes. Returns the last screen and the result.
-const run = (input, { choices = hundred, ...options } = {}) => {
+const run = (input, { choices = hundred, color = '0', ...options } = {}) => {
   const script = `
     import choicy from ${ JSON.stringify(indexUrl) };
     const done = (outcome) => { process.stdout.write('@@' + JSON.stringify(outcome)); process.exit(0); };
@@ -24,7 +24,7 @@ const run = (input, { choices = hundred, ...options } = {}) => {
     input,
     encoding: 'utf8',
     timeout: 10000,
-    env: { ...process.env, FORCE_COLOR: '0' },
+    env: { ...process.env, FORCE_COLOR: color },
   });
   const [screens, outcome] = stdout.split('@@');
   assert.ok(outcome, `no outcome: ${ stderr }`);
@@ -44,8 +44,25 @@ test('backspacing restores the full list, on the same choice', () => {
   assert.ok(listed(screen).includes('> [21] shommm'));
 });
 
-test('numbers still pick by number, and do not filter', () => {
-  assert.ok(listed(run(`98${ CANCEL }`).screen).length > 3);
+test('numbers filter by key too, with the exact key highlighted', () => {
+  const choices = ['no. 12', ...Array.from({ length: 12 }, () => 'x')];
+  assert.deepEqual(listed(run(`12${ CANCEL }`, { choices }).screen), ['  [1] no. 12', '> [12] x']);
+  assert.deepEqual(listed(run(`[9${ CANCEL }`, { choices }).screen), ['> [9] x']);
+});
+
+test('regex characters are matched literally', () => {
+  assert.deepEqual(listed(run(`(.*${ CANCEL }`, { choices: ['abc', 'a(.*)'] }).screen), ['> [2] a(.*)']);
+});
+
+test('the match is underlined, inside the selected and cursor styles', () => {
+  const { screen } = run(`HO ${ CANCEL }`, { choices: ['shogun', 'pear'], color: '1' });
+  assert.ok(screen.includes('\x1b[1m\x1b[36m> [1] s\x1b[4mho\x1b[24mgun\x1b[39m\x1b[22m'), JSON.stringify(screen));
+});
+
+test('picking by number still works', () => {
+  assert.ok(listed(run(`98,${ CANCEL }`).screen).length > 3);
+  assert.deepEqual(run('4\r2\r\r').result, ['option 2', 'Shogun']);
+  assert.match(run(`101\r${ CANCEL }`).screen, /Invalid choice: 101/);
   assert.deepEqual(run('98,4\r\r').result, ['Shogun', 'shoggoth']);
   assert.equal(run('21\r', { oneChoice: true }).result, 'shommm');
 });
